@@ -49,7 +49,7 @@ void main() {
     n = orient(v);
     tex = uv;
     p = orient(p);
-    gl_Position = vec4(p.x * 1.74, p.y * 2.61, -p.z, 1.0);
+    gl_Position = vec4(p.x * 1.81, p.y * 2.715, -p.z, 1.0);
 }`;
 const fragment = `
 precision mediump float;
@@ -115,46 +115,60 @@ function renderer(gl, model, image) {
     };
 }
 
-export async function createProjector(container, reduced, onLost) {
+export async function createProjector(container, reduced) {
     const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl', { antialias: true, alpha: true });
+    const gl = canvas.getContext('webgl', { antialias: true, alpha: true, powerPreference: 'low-power' });
     if (!gl) throw Error('WebGL unavailable');
-    const response = await fetch(new URL('./images/projector.glb', import.meta.url));
+    const response = await fetch(new URL('./images/projector.glb', import.meta.url), { priority: 'low' });
     if (!response.ok) throw Error('GLB unavailable');
     const model = parts(await response.arrayBuffer());
     const bitmap = await createImageBitmap(model.texture);
     const paint = renderer(gl, model, bitmap);
     bitmap.close();
+    if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw Error('WebGL initialization failed');
     canvas.tabIndex = 0;
     canvas.setAttribute('aria-label', '拖动或按左右方向键旋转放映机，空格暂停片盘');
-    let angle = 1.23, tilt = .09, spin = 0, hover = 0, drag;
-    let visible = false, active = false, frame, last = 0, paused = false;
-    function draw(time) {
-        cancelAnimationFrame(frame);
-        if (!active || !visible) return;
-        if (!reduced.matches && !paused) {
-            spin += Math.min(60, time - last) * .00023;
-            last = time;
-            frame = requestAnimationFrame(draw);
-        }
-        paint(angle + hover, tilt, spin);
-    }
-    const refresh = () => draw(performance.now());
     const pause = container.querySelector('#pause');
-    pause.setAttribute('aria-pressed', 'false');
-    pause.textContent = 'Ⅱ';
+    const image = container.querySelector('img');
+    let angle = 1.23, tilt = .09, spin = 0, hover = 0, drag;
+    let visible = false, ready = false, frame, last = 0, paused = false;
+    function draw(time, force = false) {
+        cancelAnimationFrame(frame);
+        if (!visible || document.hidden || !canvas.width || gl.isContextLost()) return;
+        if (!reduced.matches && !paused) {
+            frame = requestAnimationFrame(draw);
+            if (time - last < 30 && !drag && !force) return;
+            spin += Math.max(0, Math.min(60, time - last)) * .00023;
+        }
+        last = time;
+        paint(angle + hover, tilt, spin);
+        // 仅当第一帧成功绘制时替换图片，慢网或 WebGL 不可用时保留静态构图。
+        if (!ready) {
+            if (gl.getError() !== gl.NO_ERROR) {
+                cancelAnimationFrame(frame);
+                return;
+            }
+            ready = true;
+            image.setAttribute('aria-hidden', 'true');
+            container.classList.add('live');
+            pause.hidden = false;
+        }
+    }
+    const refresh = () => draw(performance.now(), true);
     pause.onclick = () => {
         paused = !paused;
         pause.setAttribute('aria-pressed', String(paused));
-        pause.textContent = paused ? '▶' : 'Ⅱ';
         refresh();
     };
-    const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; refresh(); });
+    const observer = new IntersectionObserver(entries => { visible = entries.at(-1).isIntersecting; refresh(); });
     const resize = new ResizeObserver(() => {
-        canvas.width = Math.min(1650, Math.round(container.clientWidth * devicePixelRatio));
+        canvas.width = Math.min(1650, Math.round(container.clientWidth * Math.min(devicePixelRatio, 2)));
         canvas.height = Math.round(canvas.width / 1.5);
         refresh();
     });
+    function updateBeam() {
+        container.classList.toggle('turned', Math.cos(angle - 1.23) < .985 || Math.abs(tilt - .09) > .1);
+    }
     canvas.onpointerdown = event => {
         canvas.setPointerCapture(event.pointerId);
         angle += hover;
@@ -165,8 +179,11 @@ export async function createProjector(container, reduced, onLost) {
         if (drag) {
             angle = drag.angle - (event.clientX - drag.x) / canvas.clientWidth * 5;
             tilt = Math.max(-.33, Math.min(.33, drag.tilt + (event.clientY - drag.y) * .003));
-        } else if (!reduced.matches) hover = (.5 - event.offsetX / canvas.clientWidth) * .14;
-        refresh();
+            updateBeam();
+        } else if (!reduced.matches && event.pointerType === 'mouse') {
+            hover = (.5 - event.offsetX / canvas.clientWidth) * .14;
+        }
+        if (paused || reduced.matches) refresh();
     };
     canvas.onlostpointercapture = () => { drag = null; };
     canvas.onpointerleave = () => { hover = 0; refresh(); };
@@ -176,25 +193,26 @@ export async function createProjector(container, reduced, onLost) {
         else if (event.key === 'ArrowRight') angle -= .15;
         else return;
         event.preventDefault();
+        updateBeam();
         refresh();
     };
     canvas.addEventListener('webglcontextlost', () => {
-        active = false;
+        visible = false;
         cancelAnimationFrame(frame);
         observer.disconnect();
         resize.disconnect();
         reduced.removeEventListener('change', refresh);
+        document.removeEventListener('visibilitychange', refresh);
+        pause.hidden = true;
         pause.onclick = null;
         canvas.remove();
-        onLost();
+        image.removeAttribute('aria-hidden');
+        container.classList.remove('live', 'turned');
     });
+    canvas.width = 0;
     container.append(canvas);
     observer.observe(canvas);
     resize.observe(container);
     reduced.addEventListener('change', refresh);
-    return enabled => {
-        active = enabled;
-        canvas.hidden = !active;
-        refresh();
-    };
+    document.addEventListener('visibilitychange', refresh);
 }

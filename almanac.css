@@ -88,13 +88,19 @@ kbd { white-space: nowrap; font: 12px var(--mono); border: 1px solid var(--grid)
 .machine::after { content: ""; position: absolute; z-index: -1; left: -50%; top: 48%; width: 60%; height: 50%; background: linear-gradient(90deg,transparent,#ffdc8d66); clip-path: polygon(0 0, 100% 39%, 100% 48%, 0 100%); pointer-events: none; }
 [data-theme=dark] .machine::after { background: linear-gradient(90deg,transparent,#ffdfa796); }
 .machine button { position: absolute; top: -2%; z-index: 1; color: var(--muted); padding: 10px 0; font: 500 12px var(--mono); }
-#inspect { right: 0; }
-#pause { left: 0; width: 38px; }
+#pause { left: 0; width: 40px; height: 40px; display: grid; place-items: center; }
+#pause::before { content: ""; width: 4px; height: 12px; border-inline: 3px solid; }
+#pause[aria-pressed=true]::before { width: 0; height: 0; border: 7px solid transparent; border-left: 11px solid currentColor; transform: translateX(5px); }
+@media (hover: hover) {
+    .machine:not(:hover) #pause[aria-pressed=false]:not(:focus-visible) { opacity: 0; }
+}
 .machine button:hover { color: var(--accent); }
-.machine canvas { cursor: grab; touch-action: pan-y; }
+.machine canvas { cursor: grab; touch-action: pan-y; opacity: 0; }
 .machine canvas:active { cursor: grabbing; }
-.machine.live img, .machine.live::after { opacity: 0; }
-.machine img { transition: opacity .35s; }
+.machine.live canvas { opacity: 1; }
+.machine.live img { opacity: 0; }
+.machine.live :is(img,canvas) { transition: opacity .4s ease; }
+.machine.turned::after { visibility: hidden; }
 @supports (animation-timeline: view()) {
     .machine::after { transform-origin: right; animation: beam linear both; animation-timeline: view(); animation-range: exit 0% exit 100%; }
     @keyframes beam { to { transform: scale(1.45,2); opacity: 0; } }
@@ -297,7 +303,6 @@ dialog::backdrop { background: #0009; backdrop-filter: blur(4px); }
     .counts { margin-top: 3cqw; }
     .counts a { display: inline; }
     .machine { width: 92%; margin: 5% auto 0; }
-    #inspect { right: -4%; top: -7%; }
     .reel { --cols: 2.35; padding-top: 16px; }
     .section-line, .section-line h2 { gap: 9px; }
     .section-line h2 { font-size: 19px; }

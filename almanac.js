@@ -453,33 +453,18 @@ $('theme').onclick = () => {
     try { localStorage.setItem('berg-theme', document.documentElement.dataset.theme); } catch {}
 };
 
-const inspect = $('inspect');
-let projector;
-function showProjector(enabled) {
-    projector?.(enabled);
-    $('pause').hidden = !enabled;
-    $('machine').classList.toggle('live', enabled);
-    inspect.setAttribute('aria-pressed', String(enabled));
-    inspect.textContent = enabled ? '退出 3D' : '查看 3D';
-}
-inspect.hidden = false;
-inspect.onclick = async () => {
-    inspect.disabled = true;
-    inspect.textContent = '加载中…';
+// 先显示静态图。首次进入视口才启动模型，切换片库分类时复用同一画布。
+const machine = $('machine');
+const startProjector = new IntersectionObserver(async (entries, observer) => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    observer.disconnect();
+    await machine.querySelector('img').decode().catch(() => {});
     try {
-        if (!projector) {
-            const { createProjector } = await import('./projector.js');
-            projector = await createProjector($('machine'), reduced, () => {
-                projector = null;
-                showProjector(false);
-            });
-        }
-        showProjector(!$('machine').classList.contains('live'));
+        const { createProjector } = await import('./projector.js?v=20261213-2');
+        await createProjector(machine, reduced);
     } catch (error) {
-        console.warn('无法显示模型', error);
-        inspect.textContent = '重试 3D';
-    } finally {
-        inspect.disabled = false;
+        console.warn('放映机使用静态图', error);
     }
-};
+});
+startProjector.observe(machine);
 loadData();
