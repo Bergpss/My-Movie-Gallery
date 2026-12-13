@@ -1,20 +1,5 @@
 {
-  "watching": [
-    {
-      "id": 272118,
-      "title": "小城日常",
-      "mediaType": "tv",
-      "status": "watching",
-      "note": null,
-      "inCinema": false,
-      "watchStartDate": "2026-10-30",
-      "watchEndDate": null,
-      "watchDate": "2026-10-30",
-      "watchDates": [
-        "2026-10-30"
-      ]
-    }
-  ],
+  "watching": [],
   "watched": [
     {
       "id": 349498,
@@ -3835,6 +3820,20 @@
     }
   ],
   "dropped": [
+    {
+      "id": 272118,
+      "title": "小城日常",
+      "mediaType": "tv",
+      "status": "dropped",
+      "note": null,
+      "inCinema": false,
+      "watchStartDate": "2026-10-30",
+      "watchEndDate": null,
+      "watchDate": "2026-10-30",
+      "watchDates": [
+        "2026-10-30"
+      ]
+    },
     {
       "id": 270476,
       "title": "寡妇湾",
