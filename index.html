@@ -4,69 +4,106 @@
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="referrer" content="no-referrer">
-        <meta name="theme-color" content="#f3f3f0" media="(prefers-color-scheme: light)">
-        <meta name="theme-color" content="#0f1013" media="(prefers-color-scheme: dark)">
+        <meta name="theme-color" content="#f8f5ee">
+        <script>try { document.documentElement.dataset.theme = localStorage.getItem('berg-theme') || 'light' } catch {}</script>
         <meta name="description" content="Berg 的观影年鉴。按年份记录看过的每一部电影与剧集。">
-        <title>BERG / 观影年鉴</title>
+        <title>BERG / 私人电影资料馆</title>
         <link rel="icon" type="image/svg+xml" href="images/favicon.svg">
         <link rel="icon" type="image/png" sizes="64x64" href="images/favicon.png">
         <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <!-- 字体异步加载：国内访问 Google Fonts 慢时不阻塞首屏，回退到系统字体 -->
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=IBM+Plex+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'">
-        <link rel="stylesheet" href="almanac.css?v=20260924-1">
+        <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+        <link rel="preconnect" href="https://image.tmdb.org">
+        <link rel="stylesheet" href="almanac.css?v=20261213">
     </head>
     <body>
         <a class="skip-link" href="#main">跳到正文</a>
         <div class="wrap">
             <header class="top">
-                <a class="wordmark" href="./index.html">BERG — FILM ALMANAC</a>
+                <a class="wordmark" href="./index.html" aria-label="BERG 首页">BERG<sup>®</sup></a>
                 <nav class="primary-nav" aria-label="观影状态">
-                    <button data-status="watched" aria-current="page">看过</button>
+                    <button data-status="home" aria-current="page">首页</button>
+                    <button data-status="watched">看过</button>
                     <button data-status="wishlist">想看</button>
                     <button data-status="discover">发现</button>
                     <button data-status="recap">看过解说</button>
                     <button data-status="dropped">弃剧</button>
                 </nav>
-                <label class="search-box"><span class="sr-only">搜索收藏</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="search" type="search" placeholder="搜索片名、笔记" autocomplete="off"></label>
+                <label class="search-box"><span class="sr-only">搜索收藏</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><input id="search" type="search" placeholder="搜索片名、笔记" autocomplete="off"><kbd>⌘ K</kbd></label>
+                <button id="theme" aria-label="夜间放映" aria-pressed="false">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 0v4m0 16v4M0 12h4m16 0h4M3.5 3.5l3 3m11 11 3 3m0-17-3 3m-11 11-3 3"/></svg>
+                </button>
             </header>
 
             <main id="main" tabindex="-1">
                 <p id="feedback" class="feedback" role="status" aria-live="polite">正在翻开你的观影年鉴…</p>
 
                 <div id="almanac" hidden>
+                    <div class="hero">
+                        <div class="hero-copy">
+                            <p class="kicker">Personal Film Archive</p>
+                            <h1 lang="en">Movies<br>I’ve Lived<span>.</span></h1>
+                            <p class="tagline">一些电影，和看电影时的我。</p>
+                            <div class="counts" id="counts"></div>
+                        </div>
+                        <div class="machine" id="machine">
+                            <img src="images/projector.webp" alt="BERG 复古电影放映机" fetchpriority="high">
+                            <button id="inspect" aria-pressed="false" hidden>查看 3D</button>
+                            <button id="pause" aria-label="暂停片盘" aria-pressed="false" hidden>Ⅱ</button>
+                        </div>
+                    </div>
+                    <section id="recent-section" aria-labelledby="recent-title">
+                        <div class="section-line">
+                            <h2 id="recent-title">最近看过 <small>Recently Watched</small></h2>
+                            <div class="arrows">
+                                <button id="prev" aria-label="上一组影片">←</button>
+                                <button id="next" aria-label="下一组影片">→</button>
+                            </div>
+                        </div>
+                        <div id="recent" class="reel"></div>
+                    </section>
                     <section class="now" id="now-section" aria-labelledby="now-title" hidden>
                         <h2 id="now-title">正在看<small class="label" id="now-count"></small></h2>
                         <div class="now-list" id="now"></div>
                     </section>
 
-                    <div class="intro">
-                        <div><p class="label">观影年鉴 · 已看过</p><h1 class="year" id="year"></h1></div>
-                        <div><p class="label">每年看了多少部 · 点击切换年份</p><div class="year-bars" id="year-bars" role="group" aria-label="选择年份"></div></div>
+                    <section id="memory" aria-label="电影与我" hidden>
+                        <div class="section-line"><h2>电影与我 <small>A Film, A Memory</small></h2><button class="link" id="another">下一篇 →</button></div>
+                        <button id="story"></button>
+                    </section>
+                    <div class="section-line" id="archive">
+                        <h2>观影年鉴 <small>The Almanac</small></h2>
+                        <div class="views"><button id="calendar-mode" aria-pressed="true">日历</button><button id="gallery-mode" aria-pressed="false">海报墙</button></div>
                     </div>
-                    <p class="summary" id="summary"></p>
+                    <div id="annual">
+                        <div class="intro">
+                            <div><h3 class="year" id="year"></h3></div>
+                            <div><p class="label">每年看了多少部 · 点击切换年份</p><div class="year-bars" id="year-bars" role="group" aria-label="选择年份"></div></div>
+                        </div>
+                        <p class="summary" id="summary"></p>
 
-                    <section aria-labelledby="cal-title">
-                        <div class="sec-head"><h2 id="cal-title">这一年的观影日历</h2><span class="label">一格一天 · 有海报的那天看了片</span></div>
-                        <div class="cal-scroll"><div class="cal" id="cal"></div></div>
-                        <div class="focus" id="focus"></div>
-                    </section>
+                        <section id="calendar-panel" aria-labelledby="cal-title">
+                            <div class="sec-head"><h2 id="cal-title">这一年的观影日历</h2><span class="label">一格一天 · 有海报的那天看了片</span></div>
+                            <div class="cal-scroll"><div class="cal" id="cal"></div></div>
+                            <div class="focus" id="focus"></div>
+                        </section>
+                        <div id="wall" class="poster-grid" hidden></div>
 
-                    <section aria-labelledby="genre-title">
-                        <div class="sec-head"><h2 id="genre-title">类型构成</h2><span class="label">按部数占比</span></div>
-                        <div class="genres" id="genres"></div>
-                    </section>
+                        <section aria-labelledby="genre-title">
+                            <div class="sec-head"><h2 id="genre-title">类型构成</h2><span class="label">按部数占比</span></div>
+                            <div class="genres" id="genres"></div>
+                        </section>
 
-                    <section aria-labelledby="best-title">
-                        <div class="sec-head"><h2 id="best-title">年度最高分</h2><span class="label">按我的评分排序</span></div>
-                        <div class="top-rated" id="best"></div>
-                    </section>
+                        <section aria-labelledby="best-title">
+                            <div class="sec-head"><h2 id="best-title">年度最高分</h2><span class="label">按我的评分排序</span></div>
+                            <div class="top-rated" id="best"></div>
+                        </section>
+                    </div>
                 </div>
 
                 <div id="list-view" hidden>
                     <div class="list-head">
                         <div><p class="label" id="list-eyebrow"></p><h1 id="list-title"></h1><p id="list-subtitle" class="list-subtitle"></p></div>
+                        <button class="link" id="draw" hidden>随机抽一张票 ↗</button>
                         <div class="type-filters" role="group" aria-label="影片类型">
                             <button data-type="all" aria-pressed="true">全部</button>
                             <button data-type="movie" aria-pressed="false">电影</button>
@@ -89,7 +126,7 @@
             <button id="close-dialog" class="dialog-close" aria-label="关闭影片详情">×</button>
             <div class="detail-layout"><img id="detail-poster" alt=""><div class="detail-body">
                 <p id="detail-status" class="label"></p><h2 id="detail-title"></h2><p id="detail-original" class="detail-original"></p>
-                <div id="detail-ratings" class="detail-ratings"></div><dl id="detail-meta"></dl>
+                <div id="detail-ratings" class="detail-ratings"></div><div id="ticket" hidden></div><dl id="detail-meta"></dl>
                 <section id="detail-note-section"><h3>我的观影笔记</h3><p id="detail-note"></p></section>
                 <section id="detail-reason-section"><h3 id="detail-reason-heading">想看理由</h3><p id="detail-reason"></p></section>
                 <section id="detail-overview-section"><h3>关于这部影片</h3>
@@ -100,6 +137,6 @@
         </dialog>
         <noscript><p class="no-script">请启用 JavaScript 以浏览观影年鉴。</p></noscript>
         <script src="recommendation-engine.js?v=20260726-1"></script>
-        <script type="module" src="almanac.js?v=20260924-1"></script>
+        <script type="module" src="almanac.js?v=20261213"></script>
     </body>
 </html>

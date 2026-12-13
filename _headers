@@ -30,3 +30,6 @@
 
 /almanac.css
   Cache-Control: no-cache, must-revalidate
+
+/projector.js
+  Cache-Control: no-cache, must-revalidate
