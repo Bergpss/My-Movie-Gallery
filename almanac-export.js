@@ -7,7 +7,7 @@ import {
     posterAt,
     sortChronological,
     summaryColumnsForExport,
-} from './almanac-data.js?v=20261217-2';
+} from './almanac-data.js?v=20261217-3';
 
 const PALETTES = {
     light: {

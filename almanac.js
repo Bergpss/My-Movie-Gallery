@@ -1,4 +1,4 @@
-import { normalizeMovie, selectMovies, PLACEHOLDER } from './gallery-data.js?v=20261217-2';
+import { normalizeMovie, selectMovies, PLACEHOLDER } from './gallery-data.js?v=20261217-3';
 import {
     buildSummaryMetrics,
     calendarDays,
@@ -9,8 +9,8 @@ import {
     sortChronological,
     watchedByYear,
     yearSummary,
-} from './almanac-data.js?v=20261217-2';
-import { formatWatchPeriod } from './watch-dates.js?v=20261217-2';
+} from './almanac-data.js?v=20261217-3';
+import { formatWatchPeriod } from './watch-dates.js?v=20261217-3';
 
 window.__bergAlmanacBooted = true;
 const DATA_FETCH_TIMEOUT_MS = 15000;
@@ -308,7 +308,7 @@ async function handleExportSummary() {
     status.textContent = '正在准备导出模块…';
 
     try {
-        const { exportAnnualSummaryPng } = await import('./almanac-export.js?v=20261217-2');
+        const { exportAnnualSummaryPng } = await import('./almanac-export.js?v=20261217-3');
         if (gen !== exportGeneration) return;
         status.textContent = `正在加载 ${list.length} 张高清海报…`;
         const summary = yearSummary(list);
@@ -698,7 +698,7 @@ const startProjector = new IntersectionObserver(async (entries, observer) => {
     observer.disconnect();
     await machine.querySelector('img').decode().catch(() => {});
     try {
-        const { createProjector } = await import('./projector.js?v=20261217-2');
+        const { createProjector } = await import('./projector.js?v=20261217-3');
         await createProjector(machine, reduced);
     } catch (error) {
         console.warn('放映机使用静态图', error);
