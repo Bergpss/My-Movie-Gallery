@@ -1,4 +1,4 @@
-import { normalizeMovie, selectMovies, PLACEHOLDER } from './gallery-data.js';
+import { normalizeMovie, selectMovies, PLACEHOLDER } from './gallery-data.js?v=20261217-2';
 import {
     buildSummaryMetrics,
     calendarDays,
@@ -9,9 +9,11 @@ import {
     sortChronological,
     watchedByYear,
     yearSummary,
-} from './almanac-data.js';
-import { exportAnnualSummaryPng } from './almanac-export.js';
-import { formatWatchPeriod } from './watch-dates.js';
+} from './almanac-data.js?v=20261217-2';
+import { formatWatchPeriod } from './watch-dates.js?v=20261217-2';
+
+window.__bergAlmanacBooted = true;
+const DATA_FETCH_TIMEOUT_MS = 15000;
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
@@ -38,6 +40,8 @@ let years = new Map();
 let recommendations = [];
 let dataLoading = true;
 let dataError = false;
+let dataErrorReason = '';
+let dataLoadGeneration = 0;
 let recommendationState = 'idle';
 let recommendationMessage = '';
 let lastFocus = null;
@@ -56,6 +60,8 @@ function render() {
     });
     $('feedback').textContent = dataLoading ? '正在翻开你的观影年鉴…'
         : state.status === 'discover' ? recommendationMessage : '';
+    const bootFallback = $('boot-fallback');
+    if (bootFallback && !dataLoading) bootFallback.hidden = true;
     const watchedCount = movies.filter(movie => movie.category === 'watched').length;
     $('collection-count').textContent = dataLoading ? '' : `共收藏 ${movies.length} 部 · 看过 ${watchedCount} 部`;
     if (dataLoading) return;
@@ -299,9 +305,12 @@ async function handleExportSummary() {
     button.disabled = true;
     button.textContent = '生成中…';
     status.dataset.tone = 'info';
-    status.textContent = `正在加载 ${list.length} 张高清海报…`;
+    status.textContent = '正在准备导出模块…';
 
     try {
+        const { exportAnnualSummaryPng } = await import('./almanac-export.js?v=20261217-2');
+        if (gen !== exportGeneration) return;
+        status.textContent = `正在加载 ${list.length} 张高清海报…`;
         const summary = yearSummary(list);
         const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
         const result = await exportAnnualSummaryPng({
@@ -406,9 +415,12 @@ function renderList() {
     $('list-subtitle').textContent = selected.length ? `共 ${selected.length} 部` : '';
     const empty = !waiting && selected.length === 0;
     $('empty-state').hidden = !empty;
-    $('empty-title').textContent = dataError ? '观影记录暂时无法加载' : state.query ? '没有找到这部影片'
-        : discovering ? '暂时没有新的推荐' : '这里还没有影片';
-    $('empty-description').textContent = dataError ? '请检查网络连接后重试。'
+    $('empty-title').textContent = dataError
+        ? (dataErrorReason === 'timeout' ? '观影记录加载超时' : '观影记录暂时无法加载')
+        : state.query ? '没有找到这部影片'
+            : discovering ? '暂时没有新的推荐' : '这里还没有影片';
+    $('empty-description').textContent = dataError
+        ? (dataErrorReason === 'timeout' ? '网络连接较慢，等待已超时，请点击下方按钮重试。' : '请检查网络连接后重试。')
         : state.query ? '试试其他片名，或清空搜索。'
             : discovering ? recommendationMessage
                 : state.type !== 'all' ? '切换影片类型，看看其他收藏。' : '';
@@ -483,22 +495,34 @@ function setOverviewRevealed(revealed) {
 }
 
 async function loadData() {
+    const gen = ++dataLoadGeneration;
     dataLoading = true;
     dataError = false;
+    dataErrorReason = '';
     render();
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), DATA_FETCH_TIMEOUT_MS);
     try {
-        const response = await fetch('data/movies.json');
+        const response = await fetch('data/movies.json', {
+            credentials: 'same-origin',
+            signal: controller.signal,
+        });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
         if (!Array.isArray(data.items)) throw new Error('Invalid movie collection');
+        if (gen !== dataLoadGeneration) return;
         movies = data.items.map(normalizeMovie);
         const days = Math.floor((Date.now() - Date.parse(data.generatedAt)) / 86400000);
         memoryIndex = Math.max(0, days || 0);
     } catch (error) {
+        if (gen !== dataLoadGeneration) return;
         console.warn('观影记录加载失败', error);
         movies = [];
         dataError = true;
+        dataErrorReason = error?.name === 'AbortError' ? 'timeout' : 'network';
     } finally {
+        clearTimeout(timeout);
+        if (gen !== dataLoadGeneration) return;
         years = watchedByYear(movies);
         dataLoading = false;
         render();
@@ -674,7 +698,7 @@ const startProjector = new IntersectionObserver(async (entries, observer) => {
     observer.disconnect();
     await machine.querySelector('img').decode().catch(() => {});
     try {
-        const { createProjector } = await import('./projector.js?v=20261213-2');
+        const { createProjector } = await import('./projector.js?v=20261217-2');
         await createProjector(machine, reduced);
     } catch (error) {
         console.warn('放映机使用静态图', error);

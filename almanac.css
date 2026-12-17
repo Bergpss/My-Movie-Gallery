@@ -70,6 +70,8 @@ kbd { white-space: nowrap; font: 12px var(--mono); border: 1px solid var(--grid)
 #theme[aria-pressed=true] svg { transform: rotate(45deg); color: #ffbe78; }
 .feedback { margin: 16px 0 0; font-size: 12px; color: var(--muted); }
 .feedback:empty { display: none; }
+.boot-fallback { margin: 14px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 13px; color: var(--muted); }
+.boot-fallback p { margin: 0; }
 
 /* 开场 */
 .hero { display: grid; grid-template-columns: 49% 51%; align-items: center; padding: 3.2% 0 3.6%; container-type: inline-size; }

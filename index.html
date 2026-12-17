@@ -12,8 +12,13 @@
         <link rel="icon" type="image/png" sizes="64x64" href="images/favicon.png">
         <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
         <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+        <link rel="preload" href="data/movies.json" as="fetch" crossorigin>
+        <link rel="modulepreload" href="almanac.js?v=20261217-2">
+        <link rel="modulepreload" href="gallery-data.js?v=20261217-2">
+        <link rel="modulepreload" href="almanac-data.js?v=20261217-2">
+        <link rel="modulepreload" href="watch-dates.js?v=20261217-2">
         <link rel="preconnect" href="https://image.tmdb.org">
-        <link rel="stylesheet" href="almanac.css?v=20261217-1">
+        <link rel="stylesheet" href="almanac.css?v=20261217-2">
     </head>
     <body>
         <a class="skip-link" href="#main">跳到正文</a>
@@ -36,6 +41,10 @@
 
             <main id="main" tabindex="-1">
                 <p id="feedback" class="feedback" role="status" aria-live="polite">正在翻开你的观影年鉴…</p>
+                <div id="boot-fallback" class="boot-fallback" hidden>
+                    <p id="boot-fallback-message"></p>
+                    <button id="boot-reload" type="button" class="text-button">刷新页面</button>
+                </div>
 
                 <div id="almanac" hidden>
                     <div class="hero">
@@ -46,7 +55,7 @@
                             <div class="counts" id="counts"></div>
                         </div>
                         <div class="machine" id="machine">
-                            <img src="images/projector.webp" alt="BERG 复古电影放映机" fetchpriority="high">
+                            <img src="images/projector.webp" alt="BERG 复古电影放映机" decoding="async">
                             <button id="pause" aria-label="暂停片盘" aria-pressed="false" hidden></button>
                         </div>
                     </div>
@@ -158,7 +167,40 @@
             </div></div>
         </dialog>
         <noscript><p class="no-script">请启用 JavaScript 以浏览观影年鉴。</p></noscript>
-        <script src="recommendation-engine.js?v=20260726-1"></script>
-        <script type="module" src="almanac.js?v=20261217-1"></script>
+        <script defer src="recommendation-engine.js?v=20260726-1"></script>
+        <script type="module" src="almanac.js?v=20261217-2"></script>
+        <script>
+            (function () {
+                var shown = false;
+                function showFallback(message) {
+                    if (shown) return;
+                    var almanac = document.getElementById('almanac');
+                    var listView = document.getElementById('list-view');
+                    if ((almanac && !almanac.hidden) || (listView && !listView.hidden)) return;
+                    var box = document.getElementById('boot-fallback');
+                    var text = document.getElementById('boot-fallback-message');
+                    var btn = document.getElementById('boot-reload');
+                    if (!box || !text || !btn) return;
+                    shown = true;
+                    text.textContent = message;
+                    btn.onclick = function () { location.reload(); };
+                    box.hidden = false;
+                }
+                window.addEventListener('load', function () {
+                    setTimeout(function () {
+                        if (!window.__bergAlmanacBooted) {
+                            showFallback('页面脚本未能正常加载（可能是旧缓存或网络异常），请刷新页面重试。');
+                        }
+                    }, 300);
+                });
+                setTimeout(function () {
+                    showFallback(
+                        window.__bergAlmanacBooted
+                            ? '加载时间较长，可能当前网络较慢，可稍候或点击刷新重试。'
+                            : '页面初始化超时（可能是旧缓存或网络异常），请刷新页面重试。'
+                    );
+                }, 12000);
+            })();
+        </script>
     </body>
 </html>
