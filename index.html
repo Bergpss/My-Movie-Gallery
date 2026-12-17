@@ -13,7 +13,7 @@
         <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
         <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
         <link rel="preconnect" href="https://image.tmdb.org">
-        <link rel="stylesheet" href="almanac.css?v=20261213-2">
+        <link rel="stylesheet" href="almanac.css?v=20261217-1">
     </head>
     <body>
         <a class="skip-link" href="#main">跳到正文</a>
@@ -71,7 +71,10 @@
                     </section>
                     <div class="section-line" id="archive">
                         <h2>观影年鉴 <small>The Almanac</small></h2>
-                        <div class="views"><button id="calendar-mode" aria-pressed="true">日历</button><button id="gallery-mode" aria-pressed="false">海报墙</button></div>
+                        <div class="views" role="group" aria-label="年度视图">
+                            <button id="gallery-mode" aria-pressed="true">年度汇总图</button>
+                            <button id="calendar-mode" aria-pressed="false">观影日历</button>
+                        </div>
                     </div>
                     <div id="annual">
                         <div class="intro">
@@ -80,12 +83,32 @@
                         </div>
                         <p class="summary" id="summary"></p>
 
-                        <section id="calendar-panel" aria-labelledby="cal-title">
+                        <section id="summary-panel" aria-labelledby="summary-poster-title">
+                            <div class="summary-controls">
+                                <div class="seg-toggle" role="group" aria-label="海报排布方式">
+                                    <button id="order-time" data-summary-order="time" aria-pressed="true">按时间</button>
+                                    <button id="order-month" data-summary-order="month" aria-pressed="false">按月份</button>
+                                </div>
+                                <div class="summary-export-group">
+                                    <div class="seg-toggle" role="group" aria-label="导出图片版式">
+                                        <button id="export-landscape" data-export-layout="landscape" aria-pressed="true">横版海报墙</button>
+                                        <button id="export-portrait" data-export-layout="portrait" aria-pressed="false">竖版分享图</button>
+                                    </div>
+                                    <button id="export-png" class="export-button" type="button">导出汇总图</button>
+                                </div>
+                            </div>
+                            <p id="export-status" class="export-status" role="status" aria-live="polite"></p>
+                            <div id="summary-sheet" class="summary-sheet">
+                                <header class="summary-banner" id="summary-banner"></header>
+                                <div id="summary-wall" class="summary-wall"></div>
+                            </div>
+                        </section>
+
+                        <section id="calendar-panel" aria-labelledby="cal-title" hidden>
                             <div class="sec-head"><h2 id="cal-title">这一年的观影日历</h2><span class="label">一格一天 · 有海报的那天看了片</span></div>
                             <div class="cal-scroll"><div class="cal" id="cal"></div></div>
                             <div class="focus" id="focus"></div>
                         </section>
-                        <div id="wall" class="poster-grid" hidden></div>
 
                         <section aria-labelledby="genre-title">
                             <div class="sec-head"><h2 id="genre-title">类型构成</h2><span class="label">按部数占比</span></div>
@@ -136,6 +159,6 @@
         </dialog>
         <noscript><p class="no-script">请启用 JavaScript 以浏览观影年鉴。</p></noscript>
         <script src="recommendation-engine.js?v=20260726-1"></script>
-        <script type="module" src="almanac.js?v=20261213-2"></script>
+        <script type="module" src="almanac.js?v=20261217-1"></script>
     </body>
 </html>

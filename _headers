@@ -28,6 +28,9 @@
 /almanac-data.js
   Cache-Control: no-cache, must-revalidate
 
+/almanac-export.js
+  Cache-Control: no-cache, must-revalidate
+
 /almanac.css
   Cache-Control: no-cache, must-revalidate
 
