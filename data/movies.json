@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-13T06:13:20.753Z",
+  "generatedAt": "2026-12-17T08:42:29.064Z",
   "source": {
     "type": "local-library",
     "language": "zh-CN",
-    "total": 329
+    "total": 330
   },
   "items": [
     {
@@ -12762,6 +12762,43 @@
         "homepage": "",
         "directors": [
           "塔伊加·维迪提"
+        ]
+      }
+    },
+    {
+      "id": 121854,
+      "title": "短剧开始啦",
+      "mediaType": "tv",
+      "status": "wishlist",
+      "watchDates": [],
+      "watchDate": null,
+      "watchStartDate": null,
+      "watchEndDate": null,
+      "rating": null,
+      "note": null,
+      "inCinema": false,
+      "tmdb": {
+        "original_title": "コントが始まる",
+        "original_language": "ja",
+        "title": "短剧开始啦",
+        "overview": "一支始终没有起色的喜剧三人组，在即将走到尽头的人生路口继续排练、演出，也继续面对友情、梦想与现实的落差。与此同时，两姐妹也在各自停滞不前的生活中摸索前行。几段看似失败的人生彼此交汇，在苦涩与笑声之间，拼凑出一段关于青春、告别与重新出发的故事。",
+        "poster_path": "/dToveezULsje1C1i9mPN7kaPUrG.jpg",
+        "backdrop_path": "/fPtZjN5bCFSBJDUSMSjUbXI4ZIr.jpg",
+        "release_date": "2021-04-17",
+        "runtime": 45,
+        "genres": [
+          {
+            "id": 18,
+            "name": "剧情"
+          }
+        ],
+        "vote_average": 7.5,
+        "vote_count": 24,
+        "popularity": 6.4231,
+        "homepage": "https://www.ntv.co.jp/conpaji/",
+        "directors": [
+          "猪股隆一",
+          "金井纮"
         ]
       }
     },
