@@ -1,13 +1,16 @@
-/movies.js
+/
   Cache-Control: no-cache, must-revalidate
 
-/recommendation-engine.js
-  Cache-Control: no-cache, must-revalidate
-
-/styles.css
+/index.html
   Cache-Control: no-cache, must-revalidate
 
 /data/movies.json
+  Cache-Control: no-cache, must-revalidate
+
+/movies.js
+  Cache-Control: no-cache, must-revalidate
+
+/styles.css
   Cache-Control: no-cache, must-revalidate
 
 /gallery.js
@@ -16,23 +19,29 @@
 /gallery-scene.js
   Cache-Control: no-cache, must-revalidate
 
-/gallery-data.js
-  Cache-Control: no-cache, must-revalidate
-
 /gallery.css
   Cache-Control: no-cache, must-revalidate
 
+/recommendation-engine.js
+  Cache-Control: public, max-age=14400, must-revalidate
+
+/gallery-data.js
+  Cache-Control: public, max-age=14400, must-revalidate
+
+/watch-dates.js
+  Cache-Control: public, max-age=14400, must-revalidate
+
 /almanac.js
-  Cache-Control: no-cache, must-revalidate
+  Cache-Control: public, max-age=14400, must-revalidate
 
 /almanac-data.js
-  Cache-Control: no-cache, must-revalidate
+  Cache-Control: public, max-age=14400, must-revalidate
 
 /almanac-export.js
-  Cache-Control: no-cache, must-revalidate
+  Cache-Control: public, max-age=14400, must-revalidate
 
 /almanac.css
-  Cache-Control: no-cache, must-revalidate
+  Cache-Control: public, max-age=14400, must-revalidate
 
 /projector.js
-  Cache-Control: no-cache, must-revalidate
+  Cache-Control: public, max-age=14400, must-revalidate
