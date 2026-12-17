@@ -1,12 +1,34 @@
 import { normalizeMovie, selectMovies, PLACEHOLDER } from './gallery-data.js';
-import { calendarDays, posterAt, watchedByYear, yearSummary } from './almanac-data.js';
+import {
+    buildSummaryMetrics,
+    calendarDays,
+    formatDateSpan,
+    formatPeakMonths,
+    groupByMonth,
+    posterAt,
+    sortChronological,
+    watchedByYear,
+    yearSummary,
+} from './almanac-data.js';
+import { exportAnnualSummaryPng } from './almanac-export.js';
 import { formatWatchPeriod } from './watch-dates.js';
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
 const labels = { watched: '看过', watching: '正在看', wishlist: '想看', discover: '发现', recap: '看过解说', dropped: '弃剧' };
 const typeLabels = { movie: '电影', tv: '剧集', 'web-video': '网络视频' };
-const state = { status: 'home', type: 'all', query: '', year: null, wall: false };
+const state = {
+    status: 'home',
+    type: 'all',
+    query: '',
+    year: null,
+    wall: true,
+    summaryOrder: 'time',
+    exportLayout: 'landscape',
+    highlightMonth: null,
+};
+let exporting = false;
+let exportGeneration = 0;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let memories = [];
 let memoryIndex = 0;
@@ -111,7 +133,7 @@ function renderAlmanac() {
         + (summary.topGenre ? `看得最多的是<b>${esc(summary.topGenre)}</b>片` : '')
         + (summary.favorite ? `，最难忘的也许是<b>《${esc(summary.favorite.title)}》</b>。` : '。');
 
-    renderYearView(list);
+    renderYearView(list, summary);
 
     const total = summary.genres.reduce((sum, [, count]) => sum + count, 0);
     $('genres').innerHTML = summary.genres.slice(0, 7).map(([genre, count]) =>
@@ -125,39 +147,194 @@ function renderAlmanac() {
     $('best').closest('section').hidden = summary.topRated.length === 0;
 }
 
-function renderYearView(list) {
-    $('wall').hidden = !state.wall;
+function summaryPosterCard(movie) {
+    const mm = (movie.watchSortDate || '').slice(5, 7);
+    const dd = (movie.watchSortDate || '').slice(8, 10);
+    const shortDate = mm && dd ? `${mm}.${dd}` : '';
+    const ratingText = movie.personalRating != null ? `★ ${movie.personalRating.toFixed(1)}` : '';
+    const posterUrl = posterAt(movie.poster, 'w342');
+    const highlighted = state.highlightMonth && state.highlightMonth === mm ? ' is-highlighted' : '';
+    const aria = [
+        `查看《${movie.title}》`,
+        mm && dd ? `${Number(mm)}月${Number(dd)}日观看` : '',
+        movie.personalRating != null ? `我的评分 ${movie.personalRating} 分` : '',
+    ].filter(Boolean).join('，');
+
+    return `<button class="summary-card${highlighted}" data-key="${esc(movie.key)}" data-month="${esc(mm)}" aria-label="${esc(aria)}">
+        <img loading="lazy" decoding="async" alt="" src="${esc(posterUrl)}">
+        ${shortDate ? `<span class="summary-card-date">${esc(shortDate)}</span>` : ''}
+        ${movie.inCinema ? '<span class="summary-card-cinema">影院</span>' : ''}
+        <span class="summary-card-overlay">
+            <span class="summary-card-title">${esc(movie.title)}</span>
+            <span class="summary-card-meta">${esc([shortDate, ratingText].filter(Boolean).join(' · '))}</span>
+        </span>
+    </button>`;
+}
+
+function renderSummaryPanel(year, list, summary) {
+    const hasFilms = Array.isArray(list) && list.length > 0;
+    $('export-png').disabled = !hasFilms || exporting;
+    document.querySelectorAll('[data-summary-order]').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.summaryOrder === state.summaryOrder));
+    });
+    document.querySelectorAll('[data-export-layout]').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.exportLayout === state.exportLayout));
+    });
+
+    if (!hasFilms) {
+        $('summary-banner').innerHTML = `<div class="summary-banner-top">
+            <div class="summary-title-block">
+                <p class="summary-kicker">BERG FILM ARCHIVE · ANNUAL SUMMARY</p>
+                <h2 id="summary-poster-title"><span class="summary-year-num">${esc(year)}</span> 年度观影汇总</h2>
+                <p class="summary-span">暂无观影记录</p>
+            </div>
+        </div>`;
+        $('summary-wall').innerHTML = `<div class="summary-empty">
+            <p class="summary-empty-title">${esc(year)} 年还没有已记录的观影</p>
+            <p class="summary-empty-desc">点击上方年份柱状图切换其他年份，或为影片补充观影日期后即可自动生成年度汇总图。</p>
+        </div>`;
+        return;
+    }
+
+    const spanText = formatDateSpan(summary.firstDate, summary.lastDate);
+    const spanLine = [spanText, summary.watchedDays ? `${summary.watchedDays} 个观影日` : ''].filter(Boolean).join(' · ');
+    const metrics = buildSummaryMetrics(summary);
+    const peakText = formatPeakMonths(summary);
+    const peakCount = summary.peakMonthCount || 1;
+
+    $('summary-banner').innerHTML = `<div class="summary-banner-top">
+            <div class="summary-title-block">
+                <p class="summary-kicker">BERG FILM ARCHIVE · ANNUAL SUMMARY</p>
+                <h2 id="summary-poster-title"><span class="summary-year-num">${esc(year)}</span> 年度观影汇总</h2>
+                <p class="summary-span">${esc(spanLine)}</p>
+            </div>
+            <dl class="summary-metrics">${metrics.map((metric, index) => `
+                <div class="summary-metric">
+                    <dt>${esc(metric.label)}</dt>
+                    <dd class="${metric.isText ? 'metric-text' : index === 0 ? 'metric-accent' : ''}"><strong>${esc(metric.value)}</strong>${metric.unit ? `<small>${esc(metric.unit)}</small>` : ''}</dd>
+                    <dd class="metric-sub" title="${esc(metric.sub)}">${esc(metric.sub)}</dd>
+                </div>`).join('')}
+            </dl>
+        </div>
+        <div class="month-rhythm" aria-label="12个月观影分布">
+            <div class="month-rhythm-head">
+                <span class="label">月度观影分布 · 01月—12月</span>
+                ${peakText ? `<span class="month-rhythm-peak">${esc(peakText)}</span>` : ''}
+            </div>
+            <div class="month-bars">${summary.monthly.map(item => {
+                const isPeak = summary.peakMonthCount > 0 && item.count === summary.peakMonthCount;
+                const active = item.count > 0;
+                const selected = state.highlightMonth === item.key;
+                const pct = active ? Math.max(16, Math.round((item.count / peakCount) * 100)) : 0;
+                const cls = ['month-bar-item', active ? 'has-films' : 'is-empty', isPeak ? 'is-peak' : '', selected ? 'is-selected' : ''].filter(Boolean).join(' ');
+                return `<button type="button" class="${cls}" data-month-jump="${item.key}" ${active ? '' : 'disabled'} title="${esc(`${year}年${item.label}：${item.count} 部`)}" aria-label="${esc(`${year}年${item.label}，${item.count} 部`)}">
+                    <span class="mb-count">${active ? item.count : ''}</span>
+                    <span class="mb-track"><span class="mb-fill" style="height:${pct}%"></span></span>
+                    <span class="mb-label">${item.key}<span class="mb-unit">月</span></span>
+                </button>`;
+            }).join('')}</div>
+        </div>`;
+
+    const wall = $('summary-wall');
+    wall.dataset.order = state.summaryOrder;
+    if (state.summaryOrder === 'month') {
+        const groups = groupByMonth(list);
+        wall.innerHTML = groups.map(group => `<section class="summary-month-group" id="summary-month-${group.key}" data-month="${group.key}">
+            <header class="summary-month-head">
+                <h3><span>${group.key}</span>月</h3>
+                <span class="label">${group.films.length} 部</span>
+            </header>
+            <div class="summary-grid">${group.films.map(summaryPosterCard).join('')}</div>
+        </section>`).join('');
+    } else {
+        const ordered = sortChronological(list);
+        wall.innerHTML = `<div class="summary-grid">${ordered.map(summaryPosterCard).join('')}</div>`;
+    }
+}
+
+function renderYearView(list, summary = yearSummary(list)) {
+    $('summary-panel').hidden = !state.wall;
     $('calendar-panel').hidden = state.wall;
     $('gallery-mode').setAttribute('aria-pressed', String(state.wall));
     $('calendar-mode').setAttribute('aria-pressed', String(!state.wall));
     if (state.wall) {
-        $('wall').innerHTML = list.map(posterCard).join('');
+        renderSummaryPanel(state.year, list, summary);
     } else {
         renderCalendar(state.year, list);
-        showDay(list[0].watchSortDate, list);
+        if (list.length) showDay(list[0].watchSortDate, list);
+        else $('focus').replaceChildren();
     }
 }
 
 function switchView(wall) {
     if (wall === state.wall) return;
-    const list = years.get(state.year);
+    const list = years.get(state.year) || [];
     const swap = () => {
         state.wall = wall;
         renderYearView(list);
     };
     if (!document.startViewTransition || reduced.matches) return swap();
     const mark = () => {
-        const selector = state.wall ? '#wall .poster-card img' : '#cal img';
+        const selector = state.wall ? '#summary-wall .summary-card img' : '#cal img';
         const names = new Map(list.map((m, i) => [m.key, 'poster-' + i]));
         document.querySelectorAll(selector).forEach(img => {
             const key = img.dataset.film || img.parentElement.dataset.key;
-            img.style.viewTransitionName = names.get(key);
+            if (names.has(key)) img.style.viewTransitionName = names.get(key);
         });
     };
     mark();
     document.startViewTransition(() => { swap(); mark(); }).finished.finally(() => {
         document.querySelectorAll('#annual img').forEach(img => img.style.viewTransitionName = '');
     });
+}
+
+async function handleExportSummary() {
+    const year = state.year;
+    const list = years.get(year) || [];
+    if (!list.length || exporting) return;
+    exporting = true;
+    const gen = ++exportGeneration;
+    const button = $('export-png');
+    const status = $('export-status');
+    button.disabled = true;
+    button.textContent = '生成中…';
+    status.dataset.tone = 'info';
+    status.textContent = `正在加载 ${list.length} 张高清海报…`;
+
+    try {
+        const summary = yearSummary(list);
+        const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+        const result = await exportAnnualSummaryPng({
+            year,
+            list,
+            summary,
+            layout: state.exportLayout,
+            order: state.summaryOrder,
+            theme,
+            onProgress(done, total) {
+                if (gen === exportGeneration) {
+                    status.textContent = `正在准备高清海报（${done} / ${total}）…`;
+                }
+            },
+        });
+        if (gen !== exportGeneration) return;
+        status.dataset.tone = result.fallbackCount ? 'warn' : 'ok';
+        const layoutLabel = state.exportLayout === 'portrait' ? '竖版分享图' : '横版海报墙';
+        const detail = result.fallbackCount
+            ? `${result.okCount} 张海报已渲染，${result.fallbackCount} 张外链封面因跨域限制使用文字卡替代`
+            : `${result.okCount} 张海报完整渲染`;
+        status.textContent = `已导出 ${year} ${layoutLabel}（${result.width} × ${result.height} px，${detail}）`;
+    } catch (error) {
+        console.warn('导出年度汇总图失败', error);
+        if (gen === exportGeneration) {
+            status.dataset.tone = 'error';
+            status.textContent = `导出失败：${error?.message || '请稍后重试'}`;
+        }
+    } finally {
+        exporting = false;
+        button.textContent = '导出汇总图';
+        button.disabled = !(years.get(state.year) || []).length;
+    }
 }
 
 function renderCalendar(year, list) {
@@ -383,7 +560,44 @@ $('search').addEventListener('input', () => {
 });
 $('year-bars').addEventListener('click', event => {
     const button = event.target.closest('button[data-year]');
-    if (button) { state.year = button.dataset.year; renderAlmanac(); }
+    if (button) {
+        state.year = button.dataset.year;
+        state.highlightMonth = null;
+        $('export-status').textContent = '';
+        renderAlmanac();
+    }
+});
+document.querySelectorAll('[data-summary-order]').forEach(button => button.addEventListener('click', () => {
+    const order = button.dataset.summaryOrder;
+    if (order === state.summaryOrder) return;
+    state.summaryOrder = order;
+    state.highlightMonth = null;
+    const list = years.get(state.year) || [];
+    renderSummaryPanel(state.year, list, yearSummary(list));
+}));
+document.querySelectorAll('[data-export-layout]').forEach(button => button.addEventListener('click', () => {
+    state.exportLayout = button.dataset.exportLayout;
+    document.querySelectorAll('[data-export-layout]').forEach(item => {
+        item.setAttribute('aria-pressed', String(item === button));
+    });
+}));
+$('export-png').addEventListener('click', handleExportSummary);
+$('summary-banner').addEventListener('click', event => {
+    const bar = event.target.closest('button[data-month-jump]');
+    if (!bar || bar.disabled) return;
+    const month = bar.dataset.monthJump;
+    if (state.summaryOrder === 'month') {
+        const target = $(`summary-month-${month}`);
+        if (target) target.scrollIntoView({ behavior: reduced.matches ? 'instant' : 'smooth', block: 'start' });
+        return;
+    }
+    state.highlightMonth = state.highlightMonth === month ? null : month;
+    const list = years.get(state.year) || [];
+    renderSummaryPanel(state.year, list, yearSummary(list));
+    if (state.highlightMonth) {
+        const firstCard = $('summary-wall').querySelector(`.summary-card[data-month="${month}"]`);
+        firstCard?.scrollIntoView({ behavior: reduced.matches ? 'instant' : 'smooth', block: 'nearest' });
+    }
 });
 document.addEventListener('click', event => {
     const nav = event.target.closest('[data-status], [data-go]');
